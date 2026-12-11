@@ -31,18 +31,13 @@ vercel --prod # produção
 
 Para usar um domínio próprio (ex.: greencom.pt): Vercel > Project > Settings > Domains.
 
-## Formulário com anexos (fotos e PDF)
+## Formulário «Vamos Conversar»
 
-O formulário permite anexar fotos e PDF (até 3 MB no total). Para os anexos chegarem por email, o site usa a função `api/proposta.js` (Vercel) com o serviço [Resend](https://resend.com). Em Vercel > Settings > Environment Variables defina:
+O formulário envia os pedidos para **Greencom CRM → Análise Web Site**, exclusivamente para administradores. Aceita até 6 fotos (JPEG, PNG, WebP, GIF, HEIC ou HEIF) ou PDFs, com 3 MiB no total. Os ficheiros são guardados em armazenamento privado. O formulário não envia emails nem abre um programa de email.
 
-- `RESEND_API_KEY`: chave da API do Resend
-- `MAIL_FROM`: remetente verificado no Resend, por exemplo `Greencom <site@greencom.pt>`
-- `MAIL_TO`: (opcional) destinatário; por omissão `comercial@greencom.pt`
+Na Vercel, configurar as variáveis de produção da função `api/proposta.js`:
 
-Depois de definir as variáveis, faça "Redeploy". Sem elas, o formulário abre o programa de email da pessoa com o pedido preenchido, mas **os ficheiros têm de ser anexados à mão** (o email não aceita anexos automáticos). A função não foi testada em produção.
+- `WEBSITE_INBOX_ENDPOINT`: URL HTTPS do webhook `/api/webhooks/website-requests` no CRM.
+- `WEBSITE_INBOX_TOKEN`: segredo dedicado, também configurado no CRM (nunca publicar no cliente).
 
-## Notas
-
-- Sem as variáveis acima, o formulário abre o programa de email da pessoa com o pedido para comercial@greencom.pt (não há base de dados).
-- Os botões para as outras páginas mostram "Esta página estará disponível em breve."
-- Falta a política de privacidade real (ver "Informação de privacidade em preparação").
+Aplicar primeiro a migração do CRM e publicar a respetiva versão antes de publicar o site. A função aceita a origem canónica `https://www.greencom.pt` e o domínio sem `www`.
