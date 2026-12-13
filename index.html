@@ -197,7 +197,7 @@ function header(dark,r){
  <a href="#seguranca"><b>Segurança Privada &amp; Proteção de Ativos</b><small>Proteção de pessoas e ativos</small></a></div></div>
  <a href="#sobre">Sobre nós</a><a href="#como">Como funciona</a></nav>
  <div class="hr"><button class="btn lime" data-open="Geral">Vamos conversar ${ic('arrow')}</button></div></header>`;}
-const SOCIAL_URL={facebook:'',instagram:'',linkedin:''};
+const SOCIAL_URL={facebook:'',instagram:'',linkedin:'https://www.linkedin.com/company/greencom-consulting'};
 function socials(){const L=[['facebook','Facebook','<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 2h-3a5 5 0 0 0-5 5v3H7v4h3v8h4v-8h3l1-4h-4V7a1 1 0 0 1 1-1h3z"/></svg>'],['instagram','Instagram','<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="2" width="20" height="20" rx="5" ry="5"/><path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"/><path d="M17.5 6.5h.01"/></svg>'],['linkedin','LinkedIn','<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M16 8a6 6 0 0 1 6 6v7h-4v-7a2 2 0 0 0-2-2 2 2 0 0 0-2 2v7h-4v-7a6 6 0 0 1 6-6z"/><rect x="2" y="9" width="4" height="12"/><circle cx="4" cy="4" r="2"/></svg>']];
  return `<div class="soc">${L.map(x=>{const u=SOCIAL_URL[x[0]];return `<a href="${u||'#'}" data-social="${x[0]}" aria-label="${x[1]}" title="${x[1]}"${u?' target="_blank" rel="noopener"':''}>${x[2]}</a>`}).join('')}</div>`;}
 function footer(full){return `<footer class="w"><div class="f1"><img src="${IMG.logoDark}" alt="Greencom Consulting"><span>Mais energia. Mais ligação. Mais futuro.</span><a class="lnk" href="#" data-top>Voltar ao topo ${ic('arrow')}</a></div>
@@ -273,52 +273,41 @@ function wire(){
 const ov=document.getElementById('ov'),md=document.getElementById('md');
 let lastFocus,tt;
 function toast(m='Esta página estará disponível em breve.'){let d=document.getElementById('ts');if(!d){d=document.createElement('div');d.id='ts';d.className='toast';d.setAttribute('role','status');document.body.appendChild(d)}d.textContent=m;d.style.display='block';clearTimeout(tt);tt=setTimeout(()=>d.style.display='none',2600)}
-const FORM_ENDPOINT='/api/proposta',MAX_BYTES=3*1024*1024,MAX_FILES=6;
-const allowedFile=/\.(?:jpe?g|png|webp|gif|heic|heif|pdf)$/i;
+const FORM_ENDPOINT='/api/proposta',MAX_BYTES=3*1024*1024;
 const fmtSize=b=>b<1048576?Math.max(1,Math.round(b/1024))+' KB':(b/1048576).toFixed(1)+' MB';
 function modal(ctx){lastFocus=document.activeElement;
  const msg=ctx.includes('·')?`Gostaria de uma análise de ${ctx.split(' · ')[0].toLowerCase()} para ${ctx.split(' · ')[1]}.`:ctx!=='Geral'?`Gostaria de uma proposta de ${ctx.charAt(0).toLowerCase()+ctx.slice(1)}.`:'';
  const svc=ctx.split(' · ')[0];
  md.innerHTML=`<button class="x" aria-label="Fechar" data-close>×</button><div class="l"><div><div class="eb nd">Começamos com uma conversa</div><h2 style="margin-top:20px">A sua próxima boa escolha começa <em>aqui.</em></h2></div><div><p>Conte-nos o que procura.<br>Vamos encontrar o caminho certo.</p>${ctx!=='Geral'?`<span class="chip" style="margin-top:16px;display:inline-block">${ctx}</span>`:''}</div><div class="sec">${ic('shield')}Os seus dados são tratados com cuidado.</div></div>
  <div class="fm" id="fm"><h3>Vamos falar do seu projeto.</h3><p class="s">Preencha o formulário para pedir uma proposta${ctx.includes('·')?' '+ctx.split(' · ')[1]:''}.</p>
- <form id="f"><div class="g2"><label>Nome *<input name="nome" maxlength="200" required placeholder="O seu nome"></label><label>Sou um…<select name="tipo"><option>Particular</option><option>Empresa</option></select></label></div>
- <div class="g2"><label>Email *<input name="email" type="email" maxlength="254" required placeholder="nome@exemplo.pt"></label><label>Telefone<input name="telefone" type="tel" maxlength="50" placeholder="O seu contacto"></label></div>
+ <form id="f"><div class="g2"><label>Nome *<input name="nome" required placeholder="O seu nome"></label><label>Sou um…<select name="tipo"><option>Particular</option><option>Empresa</option></select></label></div>
+ <div class="g2"><label>Email *<input name="email" type="email" required placeholder="nome@exemplo.pt"></label><label>Telefone<input name="telefone" placeholder="O seu contacto"></label></div>
  <label>O que procura?<select name="procura">${['Eletricidade & Gás Natural','Fotovoltaico, BESS, Armazenamento & Mobilidade','Telecomunicações Avançadas','Segurança Privada & Proteção de Ativos','Outro'].map(o=>`<option ${o===svc?'selected':''}>${o}</option>`).join('')}</select></label>
- <label>Conte-nos um pouco mais *<textarea name="mensagem" maxlength="5000" required>${msg}</textarea></label>
- <div class="up"><div class="upl">Anexos (opcional)</div><label class="upb"><input type="file" id="fl" multiple accept=".jpg,.jpeg,.png,.webp,.gif,.heic,.heif,.pdf"><span>${ic('clip')}Anexar fotos ou PDF</span></label><ul id="fls"></ul><p class="dm" id="fe" role="alert" style="color:#b3261e;margin:6px 0 0"></p><p class="dm" style="margin:6px 0 0">Até 6 fotos ou PDF, com um limite de 3 MB no total.</p></div>
- <label class="ck"><input type="checkbox" name="consentimento" value="sim" required><span>Autorizo o tratamento dos meus dados para responder a este pedido.</span></label><button type="button" class="pv" data-priv>Informação de privacidade</button><div id="pt" class="dm" style="display:none;margin:0 0 12px">Informação de privacidade em preparação.</div>
- <div hidden aria-hidden="true"><label>Deixar em branco<input name="referencia" tabindex="-1" autocomplete="off"></label></div><p id="send-error" class="dm" role="alert" style="color:#b3261e"></p><button class="btn" type="submit">Pedir proposta ${ic('arrow')}</button></form></div>`;
+ <label>Conte-nos um pouco mais *<textarea name="mensagem" required>${msg}</textarea></label>
+ <div class="up"><div class="upl">Anexos (opcional)</div><label class="upb"><input type="file" id="fl" multiple accept="image/*,application/pdf"><span>${ic('clip')}Anexar fotos ou PDF</span></label><ul id="fls"></ul><p class="dm" id="fe" role="alert" style="color:#b3261e;margin:6px 0 0"></p><p class="dm" style="margin:6px 0 0">Fotos ou PDF, até 3 MB no total.</p></div>
+ <label class="ck"><input type="checkbox" required><span>Autorizo o tratamento dos meus dados para responder a este pedido.</span></label><button type="button" class="pv" data-priv>Informação de privacidade</button><div id="pt" class="dm" style="display:none;margin:0 0 12px">Informação de privacidade em preparação.</div>
+ <button class="btn" type="submit">Pedir proposta ${ic('arrow')}</button></form></div>`;
  ov.classList.add('open');document.body.style.overflow='hidden';md.querySelector('input').focus();
- const form=document.getElementById('f'),fl=document.getElementById('fl'),list=document.getElementById('fls'),fe=document.getElementById('fe'),error=document.getElementById('send-error');
- let files=[],key,pending=false,version=0;
- const changed=()=>{version++;key=undefined;error.textContent=''};
- form.addEventListener('input',e=>{if(e.target!==fl)changed()});
- const draw=()=>{list.innerHTML='';files.forEach((x,i)=>{const li=document.createElement('li'),s=document.createElement('span'),b=document.createElement('button');s.textContent=x.name+' · '+fmtSize(x.size);b.type='button';b.textContent='×';b.setAttribute('aria-label','Remover '+x.name);b.onclick=()=>{files.splice(i,1);fe.textContent='';changed();draw()};li.append(s,b);list.append(li)})};
+ const form=document.getElementById('f'),fl=document.getElementById('fl'),list=document.getElementById('fls'),fe=document.getElementById('fe');let files=[];
+ const draw=()=>{list.innerHTML='';files.forEach((x,i)=>{const li=document.createElement('li'),s=document.createElement('span'),b=document.createElement('button');s.textContent=x.name+' · '+fmtSize(x.size);b.type='button';b.textContent='×';b.setAttribute('aria-label','Remover '+x.name);b.onclick=()=>{files.splice(i,1);fe.textContent='';draw()};li.append(s,b);list.append(li)})};
  fl.onchange=()=>{fe.textContent='';for(const x of fl.files){
-  if(!allowedFile.test(x.name)||x.name.length>160||!x.size){fe.textContent='Escolha uma foto ou PDF num formato válido.';continue}
-  if(files.some(y=>y.name===x.name&&y.size===x.size&&y.lastModified===x.lastModified))continue;
-  if(files.length>=MAX_FILES){fe.textContent='Pode anexar até '+MAX_FILES+' ficheiros.';continue}
-  if(files.reduce((a,y)=>a+y.size,0)+x.size>MAX_BYTES){fe.textContent='Limite de 3 MB no total. Reduza ou remova ficheiros.';continue}
-  files.push(x);changed()}fl.value='';draw()};
- form.onsubmit=async ev=>{ev.preventDefault();if(pending)return;
-  const btn=form.querySelector('button[type=submit]'),body=new FormData(form),sentVersion=version;
-  files.forEach(file=>body.append('anexo',file));
-  key??=crypto.randomUUID();pending=true;btn.disabled=true;btn.firstChild.textContent='A enviar… ';error.textContent='';
-  try{
-   const r=await fetch(FORM_ENDPOINT,{method:'POST',headers:{'Idempotency-Key':key},body,signal:AbortSignal.timeout(25000)});
-   if(r.ok&&(await r.json()).ok===true){
-    if(!form.isConnected)return;
-    if(version!==sentVersion){error.textContent='O pedido foi recebido. As alterações feitas entretanto não foram enviadas.';return}
-    const container=form.parentElement;
-    container.innerHTML=`<div class="ok"><h3>Pedido recebido</h3><p class="s">Obrigado. Recebemos o seu pedido${files.length?' e os anexos':''}.</p><button class="btn" data-close>Fechar</button></div>`;
-    if(ov.classList.contains('open'))container.querySelector('button').focus();return
-   }
-   error.textContent=({400:'Verifique os dados e os anexos. Só são aceites fotos nos formatos indicados e arquivos PDF.',409:'O pedido mudou durante uma tentativa anterior. Reveja os dados antes de voltar a enviar.',413:'Os anexos excedem o limite de 6 ficheiros ou de 3 MB no total.',429:'Foram feitos vários pedidos. Aguarde antes de voltar a tentar.'})[r.status]||'Não foi possível confirmar o envio. Tente novamente.';
-   if(r.status===409&&version===sentVersion)key=undefined;
-  }catch{error.textContent='Não foi possível confirmar o envio. Tente novamente.'}
-  finally{pending=false;btn.disabled=false;btn.firstChild.textContent='Pedir proposta '}
- }
-}
+  if(!(x.type.startsWith('image/')||x.type==='application/pdf'||/\.pdf$/i.test(x.name))){fe.textContent='Só são aceites fotos (imagens) ou PDF.';continue}
+  if(files.some(y=>y.name===x.name&&y.size===x.size))continue;
+  if(files.reduce((a,y)=>a+y.size,0)+x.size>MAX_BYTES){fe.textContent='Limite de '+MAX_BYTES/1048576+' MB no total. Reduza ou remova ficheiros.';continue}
+  files.push(x)}fl.value='';draw()};
+ const b64=x=>new Promise((ok,ko)=>{const r=new FileReader();r.onload=()=>ok(String(r.result).split(',')[1]);r.onerror=ko;r.readAsDataURL(x)});
+ const done=(h,p)=>{document.getElementById('fm').innerHTML=`<div class="ok"><h3>${h}</h3><p class="s">${p}</p><button class="btn" data-close>Fechar</button></div>`};
+ form.onsubmit=async ev=>{ev.preventDefault();const g=n=>form.elements[n].value;const btn=form.querySelector('button[type=submit]');
+  const d={nome:g('nome'),tipo:g('tipo'),email:g('email'),telefone:g('telefone'),procura:g('procura'),mensagem:g('mensagem')};
+  if(FORM_ENDPOINT){btn.disabled=true;btn.firstChild.textContent='A enviar… ';
+   try{const anexos=await Promise.all(files.map(async x=>({name:x.name,type:x.type,data:await b64(x)})));
+    const r=await fetch(FORM_ENDPOINT,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...d,anexos})});
+    if(r.ok){done('Pedido enviado','Obrigado. O seu pedido'+(files.length?' e os anexos foram enviados':' foi enviado')+' para comercial@greencom.pt.');return}}catch(_){}
+   btn.disabled=false;btn.firstChild.textContent='Pedir proposta '}
+  const body=`Nome: ${d.nome}\nSou um(a): ${d.tipo}\nEmail: ${d.email}\nTelefone: ${d.telefone}\nO que procura: ${d.procura}\n\n${d.mensagem}`;
+  location.href='mailto:comercial@greencom.pt?subject='+encodeURIComponent('Pedido de proposta · '+d.procura)+'&body='+encodeURIComponent(body);
+  const nomes=files.map(x=>x.name.replace(/[<>&"]/g,'')).join(', ');
+  done('Quase pronto',files.length?`Abrimos o seu programa de email com o pedido preenchido. O email não permite anexar ficheiros automaticamente: junte-lhe ${nomes} antes de enviar. Se não abrir, escreva-nos para comercial@greencom.pt.`:'Abrimos o seu programa de email com o pedido preenchido. Basta enviá-lo. Se não abrir, escreva-nos para comercial@greencom.pt.')}}
 
 function close(){ov.classList.remove('open');document.body.style.overflow='';lastFocus&&lastFocus.focus()}
 document.addEventListener('click',e=>{
