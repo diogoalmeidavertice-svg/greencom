@@ -1,57 +1,47 @@
-// Função serverless do Vercel: recebe o pedido do formulário (JSON, com anexos em base64)
-// e envia-o por email para comercial@greencom.pt através do Resend (https://resend.com).
-// Variáveis de ambiente (Vercel > Settings > Environment Variables):
-//   RESEND_API_KEY  chave da API do Resend
-//   MAIL_FROM       remetente verificado no Resend, ex.: "Greencom <site@greencom.pt>"
-//   MAIL_TO         (opcional) destinatário; por omissão comercial@greencom.pt
+const { createHmac } = require('node:crypto');
+const { isIP } = require('node:net');
 
-const MAX_BYTES = 3 * 1024 * 1024;
-const MAX_FILES = 6;
-const OK_TYPE = /^(image\/(jpeg|png|webp|gif|heic|heif)|application\/pdf)$/i;
+const maxBody = 3 * 1024 * 1024 + 64 * 1024;
+const origins = new Set(['https://www.greencom.pt', 'https://greencom.pt']);
+
+async function readBody(req) {
+  if (Buffer.isBuffer(req.rawBody)) return req.rawBody.length <= maxBody ? req.rawBody : null;
+  const chunks = [];
+  let size = 0;
+  for await (const chunk of req) {
+    const bytes = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+    size += bytes.length;
+    if (size > maxBody) return null;
+    chunks.push(bytes);
+  }
+  return Buffer.concat(chunks);
+}
 
 module.exports = async (req, res) => {
-  if (req.method !== 'POST') return res.status(405).json({ error: 'Método não permitido' });
-  const b = req.body || {};
-  const clean = (v, n = 2000) => String(v || '').replace(/[\r\n]+/g, ' ').slice(0, n).trim();
-  const nome = clean(b.nome, 200), email = clean(b.email, 200);
-  const mensagem = String(b.mensagem || '').slice(0, 5000).trim();
-  if (!nome || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) || !mensagem)
-    return res.status(400).json({ error: 'Dados em falta ou inválidos' });
+  res.setHeader('Cache-Control', 'no-store');
+  const fail = status => res.status(status).json({ ok: false });
+  if (req.method !== 'POST') { res.setHeader('Allow', 'POST'); return fail(405); }
+  if (!origins.has(req.headers.origin)) return fail(403);
+  const contentType = req.headers['content-type'];
+  const key = req.headers['idempotency-key'];
+  if (typeof contentType !== 'string' || contentType.length > 150 || !/^multipart\/form-data\s*;/i.test(contentType)) return fail(415);
+  if (typeof key !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(key)) return fail(400);
+  if (Number(req.headers['content-length']) > maxBody) return fail(413);
 
-  const anexos = Array.isArray(b.anexos) ? b.anexos.slice(0, MAX_FILES) : [];
-  let total = 0;
-  const attachments = [];
-  for (const a of anexos) {
-    const data = String(a.data || '');
-    const size = Math.floor((data.length * 3) / 4);
-    total += size;
-    if (!OK_TYPE.test(String(a.type || '')) || total > MAX_BYTES)
-      return res.status(400).json({ error: 'Anexo inválido ou demasiado grande' });
-    attachments.push({ filename: clean(a.name, 150).replace(/[\\/]/g, '_') || 'anexo', content: data });
-  }
-
-  if (!process.env.RESEND_API_KEY || !process.env.MAIL_FROM)
-    return res.status(500).json({ error: 'Envio de email não configurado' });
-
-  const procura = clean(b.procura, 200);
-  const text = [
-    `Nome: ${nome}`, `Sou um(a): ${clean(b.tipo, 50)}`, `Email: ${email}`,
-    `Telefone: ${clean(b.telefone, 50)}`, `O que procura: ${procura}`, '', mensagem,
-    '', attachments.length ? `Anexos: ${attachments.map(a => a.filename).join(', ')}` : 'Sem anexos',
-  ].join('\n');
-
-  const r = await fetch('https://api.resend.com/emails', {
-    method: 'POST',
-    headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      from: process.env.MAIL_FROM,
-      to: [process.env.MAIL_TO || 'comercial@greencom.pt'],
-      reply_to: email,
-      subject: `Pedido de proposta · ${procura}`,
-      text,
-      attachments,
-    }),
-  });
-  if (!r.ok) return res.status(502).json({ error: 'Falha ao enviar email' });
-  return res.status(200).json({ ok: true });
+  const { WEBSITE_INBOX_ENDPOINT, WEBSITE_INBOX_TOKEN } = process.env;
+  if (!WEBSITE_INBOX_ENDPOINT || !WEBSITE_INBOX_TOKEN) return fail(503);
+  try {
+    const endpoint = new URL(WEBSITE_INBOX_ENDPOINT);
+    if (endpoint.protocol !== 'https:' || endpoint.username || endpoint.password) return fail(503);
+    const body = await readBody(req);
+    if (!body) return fail(413);
+    const headers = { 'Content-Type': contentType, 'Idempotency-Key': key, Authorization: `Bearer ${WEBSITE_INBOX_TOKEN}` };
+    const ip = req.headers['x-vercel-forwarded-for'];
+    if (process.env.VERCEL === '1' && typeof ip === 'string' && isIP(ip)) {
+      headers['X-Website-Rate-Bucket'] = createHmac('sha256', WEBSITE_INBOX_TOKEN).update(`website-rate:${Math.floor(Date.now() / 3600000)}:${ip}`).digest('hex');
+    }
+    const upstream = await fetch(endpoint, { method: 'POST', headers, body, redirect: 'error', signal: AbortSignal.timeout(22000) });
+    if (upstream.ok && (await upstream.json()).ok === true) return res.status(200).json({ ok: true });
+    return fail([400, 409, 413, 415, 429].includes(upstream.status) ? upstream.status : 503);
+  } catch { return fail(503); }
 };
